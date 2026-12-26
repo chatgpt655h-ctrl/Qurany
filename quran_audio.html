@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المصحف الصوتي — جميع سور القرآن الكريم مسموعة</title>
+  <meta name="description" content="استمع إلى جميع سور القرآن الكريم الـ 114 كاملة بأصوات نخبة من القراء بروايات حفص عن عاصم، وقالون عن نافع، وورش عن نافع." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: "Noto Naskh Arabic", "Amiri", "Scheherazade New", "Traditional Arabic", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-num {
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    /* Custom subtle range slider */
+    input[type="range"].audio-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].audio-range::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--foreground) 16%, transparent);
+    }
+    input[type="range"].audio-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--primary);
+      margin-top: -4.5px;
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px color-mix(in srgb, var(--foreground) 25%, transparent);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].audio-range:hover::-webkit-slider-thumb {
+      transform: scale(1.18);
+    }
+    input[type="range"].audio-range::-moz-range-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--foreground) 16%, transparent);
+    }
+    input[type="range"].audio-range::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--primary);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px color-mix(in srgb, var(--foreground) 25%, transparent);
+    }
+
+    /* Animated equalizer bars when playing */
+    @keyframes eqBar {
+      0%, 100% { height: 28%; }
+      50% { height: 95%; }
+    }
+    .eq-bar {
+      width: 3px;
+      border-radius: 2px;
+      background: currentColor;
+      height: 45%;
+    }
+    .is-playing .eq-bar:nth-child(1) { animation: eqBar 0.85s ease-in-out infinite; }
+    .is-playing .eq-bar:nth-child(2) { animation: eqBar 0.65s ease-in-out 0.18s infinite; }
+    .is-playing .eq-bar:nth-child(3) { animation: eqBar 0.95s ease-in-out 0.34s infinite; }
+
+    /* Hide scrollbars nicely on horizontal tab strips */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Smooth subtle geometric pattern in hero */
+    .hero-surface {
+      background-image: radial-gradient(color-mix(in srgb, var(--primary) 10%, transparent) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    /* Glass dock */
+    .player-dock {
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* Active card highlight */
+    .surah-card {
+      transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .surah-card:hover {
+      transform: translateY(-1px);
+      border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+    }
+    .surah-card.active {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 7%, var(--card));
+    }
+
+    /* Loading spin */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { animation: spin 0.9s linear infinite; }
+
+    /* Soft focus ring */
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    /* Subtle progress bar fill via linear-gradient set in JS */
+    .seek-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .seek-track-bg {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 5px;
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--foreground) 14%, transparent);
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .seek-track-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      border-radius: 9999px;
+      transition: width 0.08s linear;
+    }
+    .seek-wrap input[type="range"].audio-range::-webkit-slider-runnable-track {
+      background: transparent;
+    }
+    .seek-wrap input[type="range"].audio-range::-moz-range-track {
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+
+  <!-- Hidden HTML5 Audio Element -->
+  <audio id="audioEl" preload="metadata" playsinline></audio>
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/95 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Minimal Islamic 8-point emblem -->
+        <div class="w-10 h-10 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary)]/20" aria-hidden="true">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="6" y="6" width="12" height="12" rx="1.2" />
+            <rect x="6" y="6" width="12" height="12" rx="1.2" transform="rotate(45 12 12)" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-bold leading-tight truncate text-[var(--foreground)]">المصحف الصوتي</h1>
+          <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">114 سورة كاملة · 26 تلاوة معتمدة</p>
+        </div>
+      </div>
+
+      <!-- Reciter Switcher Button -->
+      <button id="openReciterBtn" type="button"
+        class="flex items-center gap-2.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/50 transition text-right shrink-0 max-w-[56vw] sm:max-w-xs"
+        aria-label="تغيير القارئ والرواية">
+        <div class="w-7 h-7 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div id="headerReciterName" class="text-xs sm:text-sm font-semibold text-[var(--foreground)] truncate">مشاري العفاسي</div>
+          <div id="headerReciterRiwaya" class="text-xs text-[var(--muted-foreground)] truncate">حفص عن عاصم · مرتل</div>
+        </div>
+        <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-40 sm:pb-32 space-y-5">
+
+    <!-- Resume Banner (only visible if returning user has saved progress) -->
+    <div id="resumeBanner" class="hidden rounded-2xl border border-[var(--primary)]/30 bg-[var(--card)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0"></span>
+        <p id="resumeText" class="text-sm text-[var(--foreground)] truncate"></p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="resumePlayBtn" type="button"
+          class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 transition">
+          استكمال الاستماع
+        </button>
+        <button id="resumeDismissBtn" type="button" aria-label="إخفاء"
+          class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Now Playing Featured Card -->
+    <section class="hero-surface rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          <!-- Large Surah Medallion -->
+          <div id="heroMedallion" class="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 flex items-center justify-center text-[var(--primary)]">
+            <svg class="w-full h-full opacity-20" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+              <rect x="14" y="14" width="36" height="36" rx="4" />
+              <rect x="14" y="14" width="36" height="36" rx="4" transform="rotate(45 32 32)" />
+            </svg>
+            <span id="heroSurahNum" class="absolute text-lg sm:text-xl font-bold font-mono-num text-[var(--primary)]">1</span>
+          </div>
+
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-[var(--muted-foreground)]" id="heroStatusLabel">جاهز للتشغيل</span>
+              <span id="heroTypeBadge" class="text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)]">مكية</span>
+              <span id="heroTimerBadge" class="hidden text-xs px-2 py-0.5 rounded-md bg-[var(--warning)]/15 text-[var(--warning)] font-medium"></span>
+            </div>
+            <h2 id="heroSurahName" class="text-2xl sm:text-3xl font-bold leading-snug text-[var(--foreground)]">سورة الفاتحة</h2>
+            <p id="heroMeta" class="text-xs sm:text-sm text-[var(--muted-foreground)]">7 آيات · الجزء 1 · صفحة 1</p>
+            <p id="heroReciterLine" class="text-xs sm:text-sm text-[var(--foreground)]/80 truncate">بصوت القارئ: <span class="font-semibold">مشاري العفاسي</span> · حفص عن عاصم</p>
+          </div>
+        </div>
+
+        <!-- Primary Actions -->
+        <div class="flex items-center gap-2 sm:gap-2.5 self-start sm:self-center shrink-0 flex-wrap">
+          <button id="heroPlayBtn" type="button"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold hover:opacity-92 transition shadow-sm">
+            <svg id="heroPlayIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <span id="heroPlayText">تشغيل السورة</span>
+          </button>
+
+          <button id="heroFavBtn" type="button" title="إضافة للمفضلة" aria-label="إضافة للمفضلة"
+            class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]/50 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            <svg id="heroFavIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            </svg>
+          </button>
+
+          <a id="heroDownloadBtn" href="#" target="_blank" rel="noopener" download title="تحميل السورة بصيغة MP3" aria-label="تحميل السورة بصيغة MP3"
+            class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]/50 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition inline-flex items-center justify-center">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </a>
+        </div>
+      </div>
+
+      <!-- Error / Direct Link Fallback Banner -->
+      <div id="audioErrorBanner" class="hidden mt-4 rounded-xl border border-[var(--error)]/35 bg-[var(--error)]/10 px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
+        <span id="audioErrorMsg" class="text-[var(--foreground)]">تعذّر تشغيل الصوت مباشرة داخل هذه النافذة. يمكنك فتح الملف أو تحميله مباشرة.</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="errorOpenLink" href="#" target="_blank" rel="noopener"
+            class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 transition">
+            فتح الصوت مباشرة ↗
+          </a>
+          <button id="errorRetryBtn" type="button"
+            class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium hover:bg-[var(--secondary)] transition">
+            إعادة المحاولة
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Picks Strip -->
+    <section aria-label="سور شائعة" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      <span class="text-xs text-[var(--muted-foreground)] whitespace-nowrap shrink-0 pl-1">الأكثر استماعًا:</span>
+      <div id="quickPicks" class="flex items-center gap-1.5"></div>
+    </section>
+
+    <!-- Search & Filters -->
+    <section class="space-y-3">
+      <div class="flex flex-col md:flex-row gap-2.5 md:items-center">
+        <!-- Search Input -->
+        <div class="relative flex-1 min-w-0">
+          <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+          </svg>
+          <input id="searchInput" type="search" inputmode="search"
+            placeholder="ابحث باسم السورة أو رقمها (مثال: الكهف، يس، 36)..."
+            class="w-full pr-10 pl-9 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:border-[var(--primary)] transition" />
+          <button id="clearSearchBtn" type="button" aria-label="مسح البحث"
+            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Juz Filter -->
+        <div class="flex items-center gap-2 shrink-0">
+          <select id="juzFilter" aria-label="تصفية حسب الجزء"
+            class="w-full md:w-44 px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm text-[var(--foreground)] focus:border-[var(--primary)] transition cursor-pointer">
+            <option value="all">جميع الأجزاء (30)</option>
+          </select>
+
+          <button id="shuffleAllBtn" type="button" title="تشغيل سورة عشوائية"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/50 text-sm text-[var(--foreground)] transition whitespace-nowrap shrink-0">
+            <svg class="w-4 h-4 text-[var(--primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22" />
+              <path d="m18 2 4 4-4 4" />
+              <path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2" />
+              <path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" />
+              <path d="m18 14 4 4-4 4" />
+            </svg>
+            <span class="hidden sm:inline">عشوائي</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs + Result Count -->
+      <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-2.5">
+        <div role="tablist" aria-label="تصنيف السور" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" role="tab" data-filter="all" class="filter-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition bg-[var(--primary)] text-[var(--primary-foreground)]">
+            الكل <span class="opacity-80 font-mono-num mr-1" id="countAll">114</span>
+          </button>
+          <button type="button" role="tab" data-filter="makkia" class="filter-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]">
+            مكية <span class="opacity-75 font-mono-num mr-1" id="countMakkia">86</span>
+          </button>
+          <button type="button" role="tab" data-filter="madania" class="filter-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]">
+            مدنية <span class="opacity-75 font-mono-num mr-1" id="countMadania">28</span>
+          </button>
+          <button type="button" role="tab" data-filter="favorites" class="filter-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]">
+            المفضلة <span class="opacity-75 font-mono-num mr-1" id="countFav">0</span>
+          </button>
+        </div>
+
+        <span id="resultsCount" class="text-xs text-[var(--muted-foreground)] whitespace-nowrap shrink-0"></span>
+      </div>
+    </section>
+
+    <!-- Surahs Grid -->
+    <section aria-label="قائمة سور القرآن الكريم">
+      <div id="surahGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+      <div id="emptyState" class="hidden text-center py-14 px-4 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--card)]/50">
+        <p class="text-base font-semibold text-[var(--foreground)] mb-1" id="emptyTitle">لم يتم العثور على سور مطابقة</p>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mb-4" id="emptyDesc">جرّب كتابة اسم سورة أخرى أو إعادة ضبط عوامل التصفية.</p>
+        <button id="resetFiltersBtn" type="button" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 transition">
+          عرض جميع السور
+        </button>
+      </div>
+    </section>
+
+    <!-- Footer Source Attribution -->
+    <footer class="pt-4 pb-2 text-center text-xs text-[var(--muted-foreground)] leading-relaxed">
+      <p>التلاوات الصوتية مقدّمة عبر مكتبة القرآن الكريم الصوتية <span class="font-medium text-[var(--foreground)]/80">mp3quran.net</span> — جميع السور الـ 114 متاحة للاستماع والتحميل المباشر بصيغة MP3.</p>
+      <p class="mt-1 opacity-80">اختصارات لوحة المفاتيح: المسافة للتشغيل/الإيقاف · الأسهم للتقديم/الترجيع · M لكتم الصوت · N/P للسورة التالية/السابقة</p>
+    </footer>
+  </main>
+
+  <!-- Persistent Bottom Audio Player Dock -->
+  <div id="playerDock" class="player-dock fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border)] shadow-lg">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3">
+      <!-- Progress Bar Row -->
+      <div class="flex items-center gap-2.5 mb-2" dir="ltr">
+        <span id="currentTime" class="text-xs text-[var(--muted-foreground)] font-mono-num w-11 sm:w-12 text-right shrink-0">00:00</span>
+        <div class="seek-wrap flex-1 min-w-0">
+          <div class="seek-track-bg">
+            <div id="seekFill" class="seek-track-fill"></div>
+          </div>
+          <input id="seekSlider" type="range" min="0" max="1000" value="0" aria-label="شريط تقدم السورة"
+            class="audio-range relative z-10 w-full m-0" />
+        </div>
+        <span id="totalTime" class="text-xs text-[var(--muted-foreground)] font-mono-num w-11 sm:w-12 text-left shrink-0">00:00</span>
+      </div>
+
+      <!-- Controls Row -->
+      <div class="flex items-center justify-between gap-2 sm:gap-4">
+        <!-- Active Track Info -->
+        <div class="flex items-center gap-2.5 min-w-0 flex-1 max-w-[44%] sm:max-w-xs">
+          <div id="dockEq" class="w-9 h-9 rounded-lg bg-[var(--primary)]/12 text-[var(--primary)] flex items-end justify-center gap-0.5 pb-2.5 shrink-0" aria-hidden="true">
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+          </div>
+          <div class="min-w-0">
+            <div id="dockSurahName" class="text-xs sm:text-sm font-bold text-[var(--foreground)] truncate">سورة الفاتحة</div>
+            <div id="dockReciterName" class="text-xs text-[var(--muted-foreground)] truncate">مشاري العفاسي</div>
+          </div>
+        </div>
+
+        <!-- Center Transport Controls (LTR order for conventional audio icons) -->
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0" dir="ltr">
+          <button id="prevBtn" type="button" title="السورة السابقة (P)" aria-label="السورة السابقة"
+            class="p-2 rounded-lg text-[var(--foreground)]/80 hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+
+          <button id="back10Btn" type="button" title="ترجيع 10 ثوانٍ" aria-label="ترجيع 10 ثوانٍ"
+            class="hidden sm:inline-flex items-center justify-center p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition text-xs font-mono-num">
+            -10
+          </button>
+
+          <button id="playPauseBtn" type="button" title="تشغيل / إيقاف (Space)" aria-label="تشغيل أو إيقاف"
+            class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shadow-sm hover:opacity-92 transition">
+            <svg id="dockPlayIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="dockSpinner" class="hidden w-5 h-5 spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <circle cx="12" cy="12" r="9" opacity="0.3"/><path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round"/>
+            </svg>
+          </button>
+
+          <button id="fwd10Btn" type="button" title="تقديم 10 ثوانٍ" aria-label="تقديم 10 ثوانٍ"
+            class="hidden sm:inline-flex items-center justify-center p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition text-xs font-mono-num">
+            +10
+          </button>
+
+          <button id="nextBtn" type="button" title="السورة التالية (N)" aria-label="السورة التالية"
+            class="p-2 rounded-lg text-[var(--foreground)]/80 hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+        </div>
+
+        <!-- Secondary Controls -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 justify-end">
+          <!-- Repeat Mode Button -->
+          <button id="repeatBtn" type="button" title="وضع التكرار" aria-label="وضع التكرار"
+            class="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition text-xs flex items-center gap-1">
+            <svg id="repeatIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+              <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+            </svg>
+            <span id="repeatOneLabel" class="hidden font-mono-num font-bold text-xs">1</span>
+          </button>
+
+          <!-- Speed Button -->
+          <button id="speedBtn" type="button" title="سرعة التلاوة" aria-label="سرعة التلاوة"
+            class="px-2 py-1.5 rounded-lg text-xs font-mono-num font-semibold text-[var(--foreground)]/85 hover:bg-[var(--secondary)] transition min-w-[2.6rem] text-center">
+            1x
+          </button>
+
+          <!-- Sleep Timer Button -->
+          <div class="relative">
+            <button id="timerBtn" type="button" title="مؤقت النوم" aria-label="مؤقت النوم"
+              class="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition flex items-center gap-1">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/>
+              </svg>
+              <span id="dockTimerLabel" class="hidden text-xs font-mono-num text-[var(--warning)] font-semibold"></span>
+            </button>
+
+            <div id="timerMenu" class="hidden absolute bottom-full left-0 mb-2 w-44 rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xl p-1.5 z-50">
+              <div class="px-2.5 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] border-b border-[var(--border)] mb-1">مؤقت إيقاف التلاوة</div>
+              <button type="button" data-timer="0" class="timer-opt w-full text-right px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--secondary)] transition">إيقاف المؤقت</button>
+              <button type="button" data-timer="end" class="timer-opt w-full text-right px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--secondary)] transition">عند نهاية السورة</button>
+              <button type="button" data-timer="15" class="timer-opt w-full text-right px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--secondary)] transition">بعد 15 دقيقة</button>
+              <button type="button" data-timer="30" class="timer-opt w-full text-right px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--secondary)] transition">بعد 30 دقيقة</button>
+              <button type="button" data-timer="45" class="timer-opt w-full text-right px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--secondary)] transition">بعد 45 دقيقة</button>
+              <button type="button" data-timer="60" class="timer-opt w-full text-right px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--secondary)] transition">بعد 60 دقيقة</button>
+            </div>
+          </div>
+
+          <!-- Volume (Desktop) -->
+          <div class="hidden md:flex items-center gap-1.5 pr-1">
+            <button id="muteBtn" type="button" title="كتم الصوت (M)" aria-label="كتم الصوت"
+              class="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+              <svg id="volIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+            </button>
+            <input id="volumeSlider" type="range" min="0" max="1" step="0.02" value="1" dir="ltr" aria-label="مستوى الصوت"
+              class="audio-range w-20" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reciter Selection Modal -->
+  <div id="reciterModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="reciterModalTitle">
+    <div id="reciterModalBackdrop" class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"></div>
+    <div class="relative w-full sm:max-w-2xl max-h-[85vh] rounded-t-2xl sm:rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-3">
+        <div>
+          <h3 id="reciterModalTitle" class="text-base sm:text-lg font-bold text-[var(--foreground)]">اختر القارئ والرواية</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">26 مصحفًا كاملاً لجميع السور الـ 114</p>
+        </div>
+        <button id="closeReciterBtn" type="button" aria-label="إغلاق"
+          class="p-2 rounded-xl text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Modal Search & Riwaya Chips -->
+      <div class="px-5 pt-3.5 pb-3 border-b border-[var(--border)] space-y-2.5">
+        <input id="reciterSearchInput" type="search" placeholder="ابحث باسم القارئ..."
+          class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:border-[var(--primary)]" />
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" data-riwaya="all" class="riwaya-chip px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition bg-[var(--primary)] text-[var(--primary-foreground)]">جميع الروايات (26)</button>
+          <button type="button" data-riwaya="حفص عن عاصم" class="riwaya-chip px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition bg-[var(--secondary)] text-[var(--secondary-foreground)]">حفص عن عاصم (16)</button>
+          <button type="button" data-riwaya="قالون عن نافع" class="riwaya-chip px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition bg-[var(--secondary)] text-[var(--secondary-foreground)]">قالون عن نافع (6)</button>
+          <button type="button" data-riwaya="ورش عن نافع" class="riwaya-chip px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition bg-[var(--secondary)] text-[var(--secondary-foreground)]">ورش عن نافع (4)</button>
+        </div>
+      </div>
+
+      <!-- Modal Reciters List -->
+      <div id="reciterList" class="overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Subtle Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-lg text-xs sm:text-sm text-[var(--foreground)] font-medium whitespace-nowrap"></div>
+
+  <script>
+    // Verified complete 114 Surahs: [id, name, ayahs, makkia (1=مكية, 0=مدنية), juz, pages]
+    const SURAHS_RAW = [
+      [1,"الفاتحة",7,1,1,"1"],[2,"البقرة",286,0,1,"2-49"],[3,"آل عمران",200,0,3,"50-76"],[4,"النساء",176,0,4,"77-106"],[5,"المائدة",120,0,6,"106-127"],[6,"الأنعام",165,1,7,"128-150"],[7,"الأعراف",206,1,8,"151-176"],[8,"الأنفال",75,0,9,"177-186"],[9,"التوبة",129,0,10,"187-207"],[10,"يونس",109,1,11,"208-221"],[11,"هود",123,1,11,"221-235"],[12,"يوسف",111,1,12,"235-248"],[13,"الرعد",43,0,13,"249-255"],[14,"إبراهيم",52,1,13,"255-261"],[15,"الحجر",99,1,14,"262-267"],[16,"النحل",128,1,14,"267-281"],[17,"الإسراء",111,1,15,"282-293"],[18,"الكهف",110,1,15,"293-304"],[19,"مريم",98,1,16,"305-312"],
+      [20,"طه",135,1,16,"312-321"],[21,"الأنبياء",112,1,17,"322-331"],[22,"الحج",78,0,17,"332-341"],[23,"المؤمنون",118,1,18,"342-349"],[24,"النور",64,0,18,"350-359"],[25,"الفرقان",77,1,18,"359-366"],[26,"الشعراء",227,1,19,"367-376"],[27,"النمل",93,1,19,"377-385"],[28,"القصص",88,1,20,"385-396"],[29,"العنكبوت",69,1,20,"396-404"],[30,"الروم",60,1,21,"404-410"],[31,"لقمان",34,1,21,"411-414"],[32,"السجدة",30,1,21,"415-417"],[33,"الأحزاب",73,0,21,"418-427"],[34,"سبأ",54,1,22,"428-434"],[35,"فاطر",45,1,22,"434-440"],[36,"يس",83,1,22,"440-445"],[37,"الصافات",182,1,23,"446-452"],[38,"ص",88,1,23,"453-458"],
+      [39,"الزمر",75,1,23,"458-467"],[40,"غافر",85,1,24,"467-476"],[41,"فصلت",54,1,24,"477-482"],[42,"الشورى",53,1,25,"483-489"],[43,"الزخرف",89,1,25,"489-495"],[44,"الدخان",59,1,25,"496-498"],[45,"الجاثية",37,1,25,"499-502"],[46,"الأحقاف",35,1,26,"502-506"],[47,"محمد",38,0,26,"507-510"],[48,"الفتح",29,0,26,"511-515"],[49,"الحجرات",18,0,26,"515-517"],[50,"ق",45,1,26,"518-520"],[51,"الذاريات",60,1,26,"520-523"],[52,"الطور",49,1,27,"523-525"],[53,"النجم",62,1,27,"526-528"],[54,"القمر",55,1,27,"528-531"],[55,"الرحمن",78,0,27,"531-534"],[56,"الواقعة",96,1,27,"534-537"],[57,"الحديد",29,0,27,"537-541"],
+      [58,"المجادلة",22,0,28,"542-545"],[59,"الحشر",24,0,28,"545-548"],[60,"الممتحنة",13,0,28,"549-551"],[61,"الصف",14,0,28,"551-552"],[62,"الجمعة",11,0,28,"553-554"],[63,"المنافقون",11,0,28,"554-555"],[64,"التغابن",18,0,28,"556-557"],[65,"الطلاق",12,0,28,"558-559"],[66,"التحريم",12,0,28,"560-561"],[67,"الملك",30,1,29,"562-564"],[68,"القلم",52,1,29,"564-566"],[69,"الحاقة",52,1,29,"566-568"],[70,"المعارج",44,1,29,"568-570"],[71,"نوح",28,1,29,"570-571"],[72,"الجن",28,1,29,"572-573"],[73,"المزمل",20,1,29,"574-575"],[74,"المدثر",56,1,29,"575-577"],[75,"القيامة",40,1,29,"577-578"],[76,"الإنسان",31,0,29,"578-580"],
+      [77,"المرسلات",50,1,29,"580-581"],[78,"النبأ",40,1,30,"582-583"],[79,"النازعات",46,1,30,"583-584"],[80,"عبس",42,1,30,"585-586"],[81,"التكوير",29,1,30,"586"],[82,"الانفطار",19,1,30,"587"],[83,"المطففين",36,1,30,"587-589"],[84,"الانشقاق",25,1,30,"589-590"],[85,"البروج",22,1,30,"590"],[86,"الطارق",17,1,30,"591"],[87,"الأعلى",19,1,30,"591-592"],[88,"الغاشية",26,1,30,"592-593"],[89,"الفجر",30,1,30,"593-594"],[90,"البلد",20,1,30,"594-595"],[91,"الشمس",15,1,30,"595"],[92,"الليل",21,1,30,"595-596"],[93,"الضحى",11,1,30,"596"],[94,"الشرح",8,1,30,"596-597"],[95,"التين",8,1,30,"597"],
+      [96,"العلق",19,1,30,"597-598"],[97,"القدر",5,1,30,"598"],[98,"البينة",8,0,30,"598-599"],[99,"الزلزلة",8,0,30,"599"],[100,"العاديات",11,1,30,"599-600"],[101,"القارعة",11,1,30,"600"],[102,"التكاثر",8,1,30,"600"],[103,"العصر",3,1,30,"601"],[104,"الهمزة",9,1,30,"601"],[105,"الفيل",5,1,30,"601"],[106,"قريش",4,1,30,"602"],[107,"الماعون",7,1,30,"602"],[108,"الكوثر",3,1,30,"602"],[109,"الكافرون",6,1,30,"603"],[110,"النصر",3,0,30,"603"],[111,"المسد",5,1,30,"603"],[112,"الإخلاص",4,1,30,"604"],[113,"الفلق",5,1,30,"604"],[114,"الناس",6,1,30,"604"]
+    ];
+
+    const SURAHS = SURAHS_RAW.map(([id, name, ayahs, makkia, juz, pages]) => ({
+      id, name, ayahs, makkia: makkia === 1, juz, pages,
+      norm: normalizeArabic(name)
+    }));
+
+    // Verified 26 complete 114-surah reciters (all tested HTTP 200 audio/mpeg with CORS *)
+    const RECITERS = [
+      {id:"alafasy",name:"مشاري العفاسي",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/mishary-alafasy/r1/"},
+      {id:"abdulbasit_murattal",name:"عبدالباسط عبدالصمد",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/"},
+      {id:"abdulbasit_mujawwad",name:"عبدالباسط عبدالصمد",riwaya:"حفص عن عاصم",style:"مجود",server:"https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/"},
+      {id:"husary_hafs",name:"محمود خليل الحصري",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/mahmoud-husary/r1/"},
+      {id:"husary_muallim",name:"محمود خليل الحصري",riwaya:"حفص عن عاصم",style:"المصحف المعلم",server:"https://cdn.mp3quran.net/audio/mahmoud-husary/r6/"},
+      {id:"minshawi_murattal",name:"محمد صديق المنشاوي",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/"},
+      {id:"minshawi_mujawwad",name:"محمد صديق المنشاوي",riwaya:"حفص عن عاصم",style:"مجود",server:"https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/"},
+      {id:"maher",name:"ماهر المعيقلي",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/maher-muaiqly/r1/"},
+      {id:"ghamdi",name:"سعد الغامدي",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/saad-ghamdi/r1/"},
+      {id:"yasser",name:"ياسر الدوسري",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/yasser-dosari/r1/"},
+      {id:"sudais",name:"عبدالرحمن السديس",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/"},
+      {id:"shuraim",name:"سعود الشريم",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/saud-shuraim/r1/"},
+      {id:"qatami",name:"ناصر القطامي",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/nasser-qatami/r1/"},
+      {id:"abkar",name:"إدريس أبكر",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/idrees-abkar/r1/"},
+      {id:"fares",name:"فارس عباد",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/fares-abbad/r1/"},
+      {id:"ajmi",name:"أحمد بن علي العجمي",riwaya:"حفص عن عاصم",style:"مرتل",server:"https://cdn.mp3quran.net/audio/ahmad-ajmi/r1/"},
+      // قالون عن نافع
+      {id:"husary_qaloon",name:"محمود خليل الحصري",riwaya:"قالون عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/mahmoud-husary/r5/"},
+      {id:"hudhaifi_qaloon",name:"علي عبدالرحمن الحذيفي",riwaya:"قالون عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/ali-hudhaifi/r2/"},
+      {id:"dokali_qaloon",name:"الدوكالي محمد العالم",riwaya:"قالون عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/dokali-alim/r1/"},
+      {id:"tarabulsi_qaloon",name:"أحمد الطرابلسي",riwaya:"قالون عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r1/"},
+      {id:"qeniwa_qaloon",name:"محمد الأمين قنيوة",riwaya:"قالون عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/muhammad-qeniwa/r1/"},
+      {id:"naehi_qaloon",name:"وليد النائحي",riwaya:"قالون عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/waleed-naehi/r1/"},
+      // ورش عن نافع
+      {id:"husary_warsh",name:"محمود خليل الحصري",riwaya:"ورش عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/mahmoud-husary/r3/"},
+      {id:"kazabri_warsh",name:"عمر القزابري",riwaya:"ورش عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/omar-kazabri/r1/"},
+      {id:"kouchi_warsh",name:"العيون الكوشي",riwaya:"ورش عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/"},
+      {id:"abdulbasit_warsh",name:"عبدالباسط عبدالصمد",riwaya:"ورش عن نافع",style:"مرتل",server:"https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r2/"}
+    ];
+
+    const QUICK_PICK_IDS = [1, 2, 12, 18, 19, 36, 55, 56, 67, 112];
+    const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+    const STORAGE_KEY = "quran_audio_state_v1";
+
+    function normalizeArabic(str) {
+      return String(str || "")
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+        .replace(/[أإآٱ]/g, "ا")
+        .replace(/ة/g, "ه")
+        .replace(/ى/g, "ي")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    }
+
+    function safeLoadState() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {};
+      } catch { return {}; }
+    }
+    function safeSaveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          surahId: state.currentSurahId,
+          reciterId: state.currentReciterId,
+          favorites: Array.from(state.favorites),
+          repeatMode: state.repeatMode,
+          speedIdx: state.speedIdx,
+          volume: state.volume,
+          position: Math.floor(audio.currentTime || 0)
+        }));
+      } catch {}
+    }
+
+    const saved = safeLoadState();
+    const state = {
+      currentSurahId: SURAHS.some(s => s.id === saved.surahId) ? saved.surahId : 1,
+      currentReciterId: RECITERS.some(r => r.id === saved.reciterId) ? saved.reciterId : "alafasy",
+      favorites: new Set(Array.isArray(saved.favorites) ? saved.favorites : []),
+      filter: "all",
+      juz: "all",
+      query: "",
+      riwayaFilter: "all",
+      reciterQuery: "",
+      repeatMode: ["continuous", "one", "off"].includes(saved.repeatMode) ? saved.repeatMode : "continuous",
+      speedIdx: Number.isInteger(saved.speedIdx) && saved.speedIdx >= 0 && saved.speedIdx < SPEEDS.length ? saved.speedIdx : 1,
+      volume: typeof saved.volume === "number" ? Math.min(1, Math.max(0, saved.volume)) : 1,
+      isPlaying: false,
+      isLoading: false,
+      isSeeking: false,
+      hasError: false,
+      sleepMode: null, // null | "end" | number (endTimestamp ms)
+      sleepInterval: null,
+      resumePos: typeof saved.position === "number" && saved.position > 5 ? saved.position : 0,
+      hasStartedPlayback: false
+    };
+
+    // DOM references
+    const audio = document.getElementById("audioEl");
+    const $ = id => document.getElementById(id);
+
+    const els = {
+      headerReciterName: $("headerReciterName"),
+      headerReciterRiwaya: $("headerReciterRiwaya"),
+      openReciterBtn: $("openReciterBtn"),
+      heroSurahNum: $("heroSurahNum"),
+      heroSurahName: $("heroSurahName"),
+      heroTypeBadge: $("heroTypeBadge"),
+      heroStatusLabel: $("heroStatusLabel"),
+      heroTimerBadge: $("heroTimerBadge"),
+      heroMeta: $("heroMeta"),
+      heroReciterLine: $("heroReciterLine"),
+      heroPlayBtn: $("heroPlayBtn"),
+      heroPlayIcon: $("heroPlayIcon"),
+      heroPlayText: $("heroPlayText"),
+      heroFavBtn: $("heroFavBtn"),
+      heroFavIcon: $("heroFavIcon"),
+      heroDownloadBtn: $("heroDownloadBtn"),
+      audioErrorBanner: $("audioErrorBanner"),
+      audioErrorMsg: $("audioErrorMsg"),
+      errorOpenLink: $("errorOpenLink"),
+      errorRetryBtn: $("errorRetryBtn"),
+      resumeBanner: $("resumeBanner"),
+      resumeText: $("resumeText"),
+      resumePlayBtn: $("resumePlayBtn"),
+      resumeDismissBtn: $("resumeDismissBtn"),
+      quickPicks: $("quickPicks"),
+      searchInput: $("searchInput"),
+      clearSearchBtn: $("clearSearchBtn"),
+      juzFilter: $("juzFilter"),
+      shuffleAllBtn: $("shuffleAllBtn"),
+      countAll: $("countAll"),
+      countMakkia: $("countMakkia"),
+      countMadania: $("countMadania"),
+      countFav: $("countFav"),
+      resultsCount: $("resultsCount"),
+      surahGrid: $("surahGrid"),
+      emptyState: $("emptyState"),
+      emptyTitle: $("emptyTitle"),
+      emptyDesc: $("emptyDesc"),
+      resetFiltersBtn: $("resetFiltersBtn"),
+      dockEq: $("dockEq"),
+      dockSurahName: $("dockSurahName"),
+      dockReciterName: $("dockReciterName"),
+      prevBtn: $("prevBtn"),
+      nextBtn: $("nextBtn"),
+      back10Btn: $("back10Btn"),
+      fwd10Btn: $("fwd10Btn"),
+      playPauseBtn: $("playPauseBtn"),
+      dockPlayIcon: $("dockPlayIcon"),
+      dockSpinner: $("dockSpinner"),
+      seekSlider: $("seekSlider"),
+      seekFill: $("seekFill"),
+      currentTime: $("currentTime"),
+      totalTime: $("totalTime"),
+      repeatBtn: $("repeatBtn"),
+      repeatOneLabel: $("repeatOneLabel"),
+      speedBtn: $("speedBtn"),
+      timerBtn: $("timerBtn"),
+      dockTimerLabel: $("dockTimerLabel"),
+      timerMenu: $("timerMenu"),
+      muteBtn: $("muteBtn"),
+      volIcon: $("volIcon"),
+      volumeSlider: $("volumeSlider"),
+      reciterModal: $("reciterModal"),
+      reciterModalBackdrop: $("reciterModalBackdrop"),
+      closeReciterBtn: $("closeReciterBtn"),
+      reciterSearchInput: $("reciterSearchInput"),
+      reciterList: $("reciterList"),
+      toast: $("toast")
+    };
+
+    const PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
+    const PAUSE_SVG = '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
+
+    function getSurah(id) {
+      return SURAHS.find(s => s.id === id) || SURAHS[0];
+    }
+    function getReciter(id) {
+      return RECITERS.find(r => r.id === id) || RECITERS[0];
+    }
+    function getAudioUrl(surahId, reciterId = state.currentReciterId) {
+      const reciter = getReciter(reciterId);
+      const padded = String(surahId).padStart(3, "0");
+      return `${reciter.server}${padded}.mp3`;
+    }
+    function formatAyahCount(n) {
+      if (n <= 10) return `${n} آيات`;
+      return `${n} آية`;
+    }
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "00:00";
+      const s = Math.floor(sec);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const mm = String(m).padStart(2, "0");
+      const ss = String(rem).padStart(2, "0");
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.style.opacity = "1";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { els.toast.style.opacity = "0"; }, 2400);
+    }
+
+    function updateMediaSession() {
+      if (!("mediaSession" in navigator)) return;
+      const s = getSurah(state.currentSurahId);
+      const r = getReciter(state.currentReciterId);
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: `سورة ${s.name}`,
+          artist: r.name,
+          album: `المصحف الصوتي · ${r.riwaya}`
+        });
+        navigator.mediaSession.setActionHandler("play", () => playCurrent());
+        navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+        navigator.mediaSession.setActionHandler("previoustrack", () => prevSurah());
+        navigator.mediaSession.setActionHandler("nexttrack", () => nextSurah());
+        navigator.mediaSession.setActionHandler("seekbackward", () => seekBy(-10));
+        navigator.mediaSession.setActionHandler("seekforward", () => seekBy(10));
+      } catch {}
+    }
+
+    function loadSource(surahId, { autoplay = false, seekTo = 0 } = {}) {
+      state.currentSurahId = surahId;
+      state.hasError = false;
+      els.audioErrorBanner.classList.add("hidden");
+
+      const url = getAudioUrl(surahId);
+      if ((autoplay || state.hasStartedPlayback) && audio.src !== url) {
+        audio.src = url;
+        audio.load();
+      }
+      audio.playbackRate = SPEEDS[state.speedIdx];
+      audio.volume = state.volume;
+
+      if (seekTo > 0) {
+        const applySeek = () => {
+          try { audio.currentTime = Math.min(seekTo, audio.duration || seekTo); } catch {}
+          audio.removeEventListener("loadedmetadata", applySeek);
+        };
+        if (audio.readyState >= 1) applySeek();
+        else audio.addEventListener("loadedmetadata", applySeek);
+      } else if (!autoplay) {
+        els.seekSlider.value = 0;
+        els.seekFill.style.width = "0%";
+        els.currentTime.textContent = "00:00";
+        els.totalTime.textContent = "00:00";
+      }
+
+      updateUI();
+      updateMediaSession();
+      safeSaveState();
+
+      if (autoplay) {
+        state.hasStartedPlayback = true;
+        els.resumeBanner.classList.add("hidden");
+        state.isLoading = true;
+        updateTransportUI();
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(err => {
+            state.isLoading = false;
+            if (err && err.name === "AbortError") return;
+            if (err && err.name === "NotAllowedError") {
+              showToast("اضغط على زر التشغيل لبدء التلاوة");
+              updateTransportUI();
+              return;
+            }
+            handleAudioError();
+          });
+        }
+      }
+    }
+
+    function playCurrent() {
+      const expected = getAudioUrl(state.currentSurahId);
+      if (!audio.src || audio.src !== expected) {
+        loadSource(state.currentSurahId, { autoplay: true });
+        return;
+      }
+      state.hasError = false;
+      els.audioErrorBanner.classList.add("hidden");
+      state.hasStartedPlayback = true;
+      els.resumeBanner.classList.add("hidden");
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(err => {
+          if (err && err.name !== "AbortError") handleAudioError();
+        });
+      }
+    }
+
+    function togglePlayPause() {
+      if (audio.paused) playCurrent();
+      else audio.pause();
+    }
+
+    function selectSurah(surahId) {
+      if (state.currentSurahId === surahId && audio.src === getAudioUrl(surahId) && !state.hasError) {
+        togglePlayPause();
+      } else {
+        loadSource(surahId, { autoplay: true, seekTo: 0 });
+      }
+    }
+
+    function nextSurah() {
+      const nextId = state.currentSurahId >= 114 ? 1 : state.currentSurahId + 1;
+      loadSource(nextId, { autoplay: true, seekTo: 0 });
+    }
+    function prevSurah() {
+      if (audio.currentTime > 4) {
+        audio.currentTime = 0;
+        return;
+      }
+      const prevId = state.currentSurahId <= 1 ? 114 : state.currentSurahId - 1;
+      loadSource(prevId, { autoplay: true, seekTo: 0 });
+    }
+    function shuffleSurah() {
+      let pick = state.currentSurahId;
+      while (pick === state.currentSurahId) {
+        pick = Math.floor(Math.random() * 114) + 1;
+      }
+      loadSource(pick, { autoplay: true, seekTo: 0 });
+      showToast(`تشغيل عشوائي: سورة ${getSurah(pick).name}`);
+    }
+    function seekBy(delta) {
+      if (!isFinite(audio.duration)) return;
+      audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + delta));
+    }
+
+    function handleAudioError() {
+      state.isLoading = false;
+      state.isPlaying = false;
+      state.hasError = true;
+      const url = getAudioUrl(state.currentSurahId);
+      els.errorOpenLink.href = url;
+      els.audioErrorMsg.textContent = "تعذّر تشغيل البث الصوتي مباشرة داخل هذه النافذة (قد يمنع المتصفح الوسائط الخارجية). يمكنك فتح الملف الصوتي أو تحميله مباشرة بصيغة MP3.";
+      els.audioErrorBanner.classList.remove("hidden");
+      updateTransportUI();
+    }
+
+    function toggleFavorite(surahId, evt) {
+      if (evt) evt.stopPropagation();
+      if (state.favorites.has(surahId)) {
+        state.favorites.delete(surahId);
+        showToast(`أُزيلت سورة ${getSurah(surahId).name} من المفضلة`);
+      } else {
+        state.favorites.add(surahId);
+        showToast(`أُضيفت سورة ${getSurah(surahId).name} إلى المفضلة`);
+      }
+      safeSaveState();
+      updateUI();
+    }
+
+    function cycleRepeatMode() {
+      const order = ["continuous", "one", "off"];
+      state.repeatMode = order[(order.indexOf(state.repeatMode) + 1) % order.length];
+      updateRepeatUI();
+      safeSaveState();
+      const labels = {
+        continuous: "التشغيل المتواصل للسور مفعّل",
+        one: "تكرار السورة الحالية مفعّل",
+        off: "تم إيقاف التكرار والتشغيل التلقائي"
+      };
+      showToast(labels[state.repeatMode]);
+    }
+
+    function updateRepeatUI() {
+      if (state.repeatMode === "off") {
+        els.repeatBtn.classList.remove("text-[var(--primary)]");
+        els.repeatBtn.classList.add("text-[var(--muted-foreground)]");
+        els.repeatOneLabel.classList.add("hidden");
+        els.repeatBtn.title = "التكرار متوقف";
+      } else if (state.repeatMode === "one") {
+        els.repeatBtn.classList.add("text-[var(--primary)]");
+        els.repeatBtn.classList.remove("text-[var(--muted-foreground)]");
+        els.repeatOneLabel.classList.remove("hidden");
+        els.repeatBtn.title = "تكرار السورة الحالية";
+      } else {
+        els.repeatBtn.classList.add("text-[var(--primary)]");
+        els.repeatBtn.classList.remove("text-[var(--muted-foreground)]");
+        els.repeatOneLabel.classList.add("hidden");
+        els.repeatBtn.title = "تشغيل متواصل للسورة التالية";
+      }
+    }
+
+    function cycleSpeed() {
+      state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+      const sp = SPEEDS[state.speedIdx];
+      audio.playbackRate = sp;
+      els.speedBtn.textContent = `${sp}x`;
+      safeSaveState();
+      showToast(`سرعة التلاوة: ${sp}x`);
+    }
+
+    function setSleepTimer(val) {
+      clearInterval(state.sleepInterval);
+      state.sleepInterval = null;
+      els.timerMenu.classList.add("hidden");
+
+      if (val === "0") {
+        state.sleepMode = null;
+        showToast("تم إلغاء مؤقت النوم");
+      } else if (val === "end") {
+        state.sleepMode = "end";
+        showToast("ستتوقف التلاوة عند نهاية السورة الحالية");
+      } else {
+        const mins = parseInt(val, 10);
+        state.sleepMode = Date.now() + mins * 60 * 1000;
+        showToast(`تم ضبط مؤقت النوم بعد ${mins} دقيقة`);
+        state.sleepInterval = setInterval(tickSleepTimer, 1000);
+      }
+      tickSleepTimer();
+    }
+
+    function tickSleepTimer() {
+      if (!state.sleepMode) {
+        els.heroTimerBadge.classList.add("hidden");
+        els.dockTimerLabel.classList.add("hidden");
+        els.timerBtn.classList.remove("text-[var(--warning)]");
+        return;
+      }
+      els.timerBtn.classList.add("text-[var(--warning)]");
+      if (state.sleepMode === "end") {
+        els.heroTimerBadge.textContent = "المؤقت: نهاية السورة";
+        els.heroTimerBadge.classList.remove("hidden");
+        els.dockTimerLabel.textContent = "نهاية";
+        els.dockTimerLabel.classList.remove("hidden");
+        return;
+      }
+      const leftMs = state.sleepMode - Date.now();
+      if (leftMs <= 0) {
+        audio.pause();
+        state.sleepMode = null;
+        clearInterval(state.sleepInterval);
+        state.sleepInterval = null;
+        tickSleepTimer();
+        showToast("انتهى مؤقت النوم وتوقفت التلاوة");
+        return;
+      }
+      const leftSec = Math.ceil(leftMs / 1000);
+      const label = formatTime(leftSec);
+      els.heroTimerBadge.textContent = `المؤقت: ${label}`;
+      els.heroTimerBadge.classList.remove("hidden");
+      els.dockTimerLabel.textContent = label;
+      els.dockTimerLabel.classList.remove("hidden");
+    }
+
+    function updateVolumeIcon() {
+      const v = audio.muted ? 0 : state.volume;
+      if (v === 0) {
+        els.volIcon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>';
+      } else if (v < 0.5) {
+        els.volIcon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
+      } else {
+        els.volIcon.innerHTML = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+      }
+    }
+
+    function updateTransportUI() {
+      const playing = state.isPlaying && !audio.paused;
+      els.dockEq.classList.toggle("is-playing", playing);
+      els.heroPlayIcon.innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
+      els.heroPlayText.textContent = state.isLoading ? "جاري التحميل..." : playing ? "إيقاف مؤقت" : "تشغيل السورة";
+      els.heroStatusLabel.textContent = state.hasError
+        ? "تعذّر البث المباشر"
+        : state.isLoading
+        ? "جاري تحميل التلاوة..."
+        : playing
+        ? "يُتلى الآن"
+        : (audio.currentTime > 0 ? "متوقف مؤقتًا" : "جاهز للتشغيل");
+
+      if (state.isLoading) {
+        els.dockPlayIcon.classList.add("hidden");
+        els.dockSpinner.classList.remove("hidden");
+      } else {
+        els.dockSpinner.classList.add("hidden");
+        els.dockPlayIcon.classList.remove("hidden");
+        els.dockPlayIcon.innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
+      }
+
+      // Sync active card equalizer without rebuilding full DOM
+      document.querySelectorAll(".surah-card").forEach(card => {
+        const sid = Number(card.dataset.id);
+        const isCurrent = sid === state.currentSurahId;
+        card.classList.toggle("active", isCurrent);
+        card.classList.toggle("is-playing", isCurrent && playing);
+      });
+    }
+
+    function updateHeaderAndHero() {
+      const s = getSurah(state.currentSurahId);
+      const r = getReciter(state.currentReciterId);
+      const url = getAudioUrl(s.id, r.id);
+
+      els.headerReciterName.textContent = r.name;
+      els.headerReciterRiwaya.textContent = `${r.riwaya} · ${r.style}`;
+
+      els.heroSurahNum.textContent = s.id;
+      els.heroSurahName.textContent = `سورة ${s.name}`;
+      els.heroTypeBadge.textContent = s.makkia ? "مكية" : "مدنية";
+      els.heroMeta.textContent = `${formatAyahCount(s.ayahs)} · الجزء ${s.juz} · صفحة ${s.pages}`;
+      els.heroReciterLine.innerHTML = `بصوت القارئ: <span class="font-semibold text-[var(--foreground)]">${r.name}</span> · ${r.riwaya} (${r.style})`;
+      els.heroDownloadBtn.href = url;
+      els.heroDownloadBtn.setAttribute("download", `${String(s.id).padStart(3,"0")}-${s.name}.mp3`);
+
+      const isFav = state.favorites.has(s.id);
+      els.heroFavIcon.setAttribute("fill", isFav ? "currentColor" : "none");
+      els.heroFavBtn.classList.toggle("text-[var(--error)]", isFav);
+      els.heroFavBtn.classList.toggle("border-[var(--error)]/40", isFav);
+      els.heroFavBtn.classList.toggle("text-[var(--muted-foreground)]", !isFav);
+
+      els.dockSurahName.textContent = `سورة ${s.name}`;
+      els.dockReciterName.textContent = `${r.name} · ${r.riwaya}`;
+      els.countFav.textContent = state.favorites.size;
+
+      updateTransportUI();
+    }
+
+    function renderQuickPicks() {
+      els.quickPicks.innerHTML = QUICK_PICK_IDS.map(id => {
+        const s = getSurah(id);
+        const active = s.id === state.currentSurahId;
+        return `<button type="button" data-quick="${s.id}"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition ${
+            active
+              ? "border-[var(--primary)] bg-[var(--primary)]/12 text-[var(--primary)]"
+              : "border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]/85 hover:border-[var(--primary)]/40"
+          }">${s.name}</button>`;
+      }).join("");
+    }
+
+    function getFilteredSurahs() {
+      const qRaw = state.query.trim();
+      const qNorm = normalizeArabic(qRaw);
+      const qNum = /^\d+$/.test(qRaw) ? parseInt(qRaw, 10) : null;
+
+      return SURAHS.filter(s => {
+        if (state.filter === "makkia" && !s.makkia) return false;
+        if (state.filter === "madania" && s.makkia) return false;
+        if (state.filter === "favorites" && !state.favorites.has(s.id)) return false;
+        if (state.juz !== "all" && s.juz !== Number(state.juz)) return false;
+        if (qRaw) {
+          if (qNum !== null && s.id === qNum) return true;
+          return s.norm.includes(qNorm) || String(s.id).includes(qRaw);
+        }
+        return true;
+      });
+    }
+
+    function renderSurahGrid() {
+      const list = getFilteredSurahs();
+      const playing = state.isPlaying && !audio.paused;
+      els.resultsCount.textContent = `عرض ${list.length} من 114 سورة`;
+
+      if (list.length === 0) {
+        els.surahGrid.innerHTML = "";
+        els.emptyState.classList.remove("hidden");
+        if (state.filter === "favorites" && state.favorites.size === 0) {
+          els.emptyTitle.textContent = "لا توجد سور في المفضلة بعد";
+          els.emptyDesc.textContent = "اضغط على أيقونة القلب بجانب أي سورة لحفظها هنا والوصول إليها بسرعة.";
+        } else {
+          els.emptyTitle.textContent = "لم يتم العثور على سور مطابقة";
+          els.emptyDesc.textContent = "جرّب البحث باسم سورة أخرى أو إعادة ضبط عوامل التصفية.";
+        }
+        return;
+      }
+
+      els.emptyState.classList.add("hidden");
+      const r = getReciter(state.currentReciterId);
+
+      els.surahGrid.innerHTML = list.map(s => {
+        const isCurrent = s.id === state.currentSurahId;
+        const isFav = state.favorites.has(s.id);
+        const dlUrl = `${r.server}${String(s.id).padStart(3, "0")}.mp3`;
+        return `
+          <article data-id="${s.id}" role="button" tabindex="0" aria-label="تشغيل سورة ${s.name}"
+            class="surah-card group cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 flex items-center justify-between gap-3 ${isCurrent ? "active" : ""} ${isCurrent && playing ? "is-playing" : ""}">
+            <div class="flex items-center gap-3 min-w-0">
+              <!-- Number / Equalizer Emblem -->
+              <div class="relative w-11 h-11 shrink-0 flex items-center justify-center ${isCurrent ? "text-[var(--primary)]" : "text-[var(--muted-foreground)] group-hover:text-[var(--primary)]"} transition">
+                <svg class="w-11 h-11 opacity-20" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
+                  <rect x="9" y="9" width="26" height="26" rx="3" />
+                  <rect x="9" y="9" width="26" height="26" rx="3" transform="rotate(45 22 22)" />
+                </svg>
+                ${isCurrent && playing
+                  ? `<div class="absolute flex items-end justify-center gap-0.5 h-4 text-[var(--primary)]"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>`
+                  : `<span class="absolute text-xs font-bold font-mono-num text-[var(--foreground)]">${s.id}</span>`
+                }
+              </div>
+
+              <!-- Surah Details -->
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-bold text-[var(--foreground)] truncate">${s.name}</h3>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] mt-0.5">
+                  <span>${s.makkia ? "مكية" : "مدنية"}</span>
+                  <span>·</span>
+                  <span>${formatAyahCount(s.ayahs)}</span>
+                  <span>·</span>
+                  <span>الجزء ${s.juz}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-fav="${s.id}" title="${isFav ? "إزالة من المفضلة" : "إضافة للمفضلة"}" aria-label="${isFav ? "إزالة من المفضلة" : "إضافة للمفضلة"}"
+                class="p-2 rounded-lg transition ${isFav ? "text-[var(--error)]" : "text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)]"}">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
+              </button>
+              <a href="${dlUrl}" target="_blank" rel="noopener" download="${String(s.id).padStart(3,"0")}-${s.name}.mp3" data-dl="1"
+                title="تحميل MP3" aria-label="تحميل سورة ${s.name} بصيغة MP3"
+                class="p-2 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              </a>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderReciterList() {
+      const q = normalizeArabic(state.reciterQuery);
+      const filtered = RECITERS.filter(r => {
+        if (state.riwayaFilter !== "all" && r.riwaya !== state.riwayaFilter) return false;
+        if (q && !normalizeArabic(r.name + " " + r.riwaya + " " + r.style).includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        els.reciterList.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-[var(--muted-foreground)]">لا يوجد قارئ مطابق للبحث.</div>`;
+        return;
+      }
+
+      els.reciterList.innerHTML = filtered.map(r => {
+        const active = r.id === state.currentReciterId;
+        return `
+          <button type="button" data-reciter="${r.id}"
+            class="text-right rounded-xl border p-3 flex items-center justify-between gap-2.5 transition ${
+              active
+                ? "border-[var(--primary)] bg-[var(--primary)]/10"
+                : "border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]/45"
+            }">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-[var(--foreground)] truncate">${r.name}</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">${r.riwaya} · ${r.style}</div>
+            </div>
+            ${active
+              ? `<span class="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>`
+              : `<span class="text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">114</span>`
+            }
+          </button>
+        `;
+      }).join("");
+    }
+
+    function updateFilterTabsUI() {
+      document.querySelectorAll(".filter-tab").forEach(btn => {
+        const active = btn.dataset.filter === state.filter;
+        btn.setAttribute("aria-selected", String(active));
+        if (active) {
+          btn.className = "filter-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition bg-[var(--primary)] text-[var(--primary-foreground)]";
+        } else {
+          btn.className = "filter-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]";
+        }
+      });
+    }
+
+    function updateUI() {
+      updateHeaderAndHero();
+      renderQuickPicks();
+      renderSurahGrid();
+      updateFilterTabsUI();
+    }
+
+    function openReciterModal() {
+      els.reciterModal.classList.remove("hidden");
+      renderReciterList();
+      setTimeout(() => els.reciterSearchInput.focus(), 40);
+    }
+    function closeReciterModal() {
+      els.reciterModal.classList.add("hidden");
+    }
+
+    // Populate Juz dropdown (1..30)
+    for (let j = 1; j <= 30; j++) {
+      const opt = document.createElement("option");
+      opt.value = String(j);
+      opt.textContent = `الجزء ${j}`;
+      els.juzFilter.appendChild(opt);
+    }
+
+    // Event bindings — Audio element
+    audio.addEventListener("loadstart", () => {
+      if (state.hasStartedPlayback) {
+        state.isLoading = true;
+        updateTransportUI();
+      }
+    });
+    audio.addEventListener("waiting", () => {
+      state.isLoading = true;
+      updateTransportUI();
+    });
+    audio.addEventListener("playing", () => {
+      state.isPlaying = true;
+      state.isLoading = false;
+      state.hasError = false;
+      els.audioErrorBanner.classList.add("hidden");
+      updateTransportUI();
+      renderSurahGrid();
+    });
+    audio.addEventListener("pause", () => {
+      state.isPlaying = false;
+      state.isLoading = false;
+      updateTransportUI();
+      safeSaveState();
+    });
+    audio.addEventListener("canplay", () => {
+      state.isLoading = false;
+      updateTransportUI();
+    });
+    audio.addEventListener("loadedmetadata", () => {
+      els.totalTime.textContent = formatTime(audio.duration);
+    });
+    let lastSaveTick = 0;
+    audio.addEventListener("timeupdate", () => {
+      if (state.isSeeking) return;
+      const dur = audio.duration;
+      const cur = audio.currentTime;
+      els.currentTime.textContent = formatTime(cur);
+      if (isFinite(dur) && dur > 0) {
+        els.totalTime.textContent = formatTime(dur);
+        const pct = (cur / dur) * 100;
+        els.seekSlider.value = Math.round(pct * 10);
+        els.seekFill.style.width = `${pct}%`;
+      }
+      const now = Date.now();
+      if (now - lastSaveTick > 4000) {
+        lastSaveTick = now;
+        safeSaveState();
+      }
+    });
+    audio.addEventListener("ended", () => {
+      if (state.sleepMode === "end") {
+        state.sleepMode = null;
+        tickSleepTimer();
+        state.isPlaying = false;
+        updateTransportUI();
+        showToast("انتهت السورة وتوقفت التلاوة حسب المؤقت");
+        return;
+      }
+      if (state.repeatMode === "one") {
+        audio.currentTime = 0;
+        playCurrent();
+      } else if (state.repeatMode === "continuous") {
+        nextSurah();
+      } else {
+        state.isPlaying = false;
+        updateTransportUI();
+      }
+    });
+    audio.addEventListener("error", () => {
+      if (state.hasStartedPlayback) {
+        handleAudioError();
+      }
+    });
+
+    // Transport buttons
+    els.heroPlayBtn.addEventListener("click", togglePlayPause);
+    els.playPauseBtn.addEventListener("click", togglePlayPause);
+    els.prevBtn.addEventListener("click", prevSurah);
+    els.nextBtn.addEventListener("click", nextSurah);
+    els.back10Btn.addEventListener("click", () => seekBy(-10));
+    els.fwd10Btn.addEventListener("click", () => seekBy(10));
+    els.repeatBtn.addEventListener("click", cycleRepeatMode);
+    els.speedBtn.addEventListener("click", cycleSpeed);
+    els.shuffleAllBtn.addEventListener("click", shuffleSurah);
+    els.heroFavBtn.addEventListener("click", e => toggleFavorite(state.currentSurahId, e));
+    els.errorRetryBtn.addEventListener("click", () => loadSource(state.currentSurahId, { autoplay: true, seekTo: 0 }));
+
+    // Seek bar
+    els.seekSlider.addEventListener("input", () => {
+      state.isSeeking = true;
+      const pct = Number(els.seekSlider.value) / 10;
+      els.seekFill.style.width = `${pct}%`;
+      if (isFinite(audio.duration)) {
+        els.currentTime.textContent = formatTime((pct / 100) * audio.duration);
+      }
+    });
+    els.seekSlider.addEventListener("change", () => {
+      const pct = Number(els.seekSlider.value) / 10;
+      if (isFinite(audio.duration)) {
+        audio.currentTime = (pct / 100) * audio.duration;
+      }
+      state.isSeeking = false;
+    });
+
+    // Volume
+    els.volumeSlider.value = state.volume;
+    audio.volume = state.volume;
+    els.volumeSlider.addEventListener("input", () => {
+      state.volume = Number(els.volumeSlider.value);
+      audio.volume = state.volume;
+      audio.muted = state.volume === 0;
+      updateVolumeIcon();
+      safeSaveState();
+    });
+    els.muteBtn.addEventListener("click", () => {
+      audio.muted = !audio.muted;
+      updateVolumeIcon();
+    });
+
+    // Sleep Timer Menu
+    els.timerBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      els.timerMenu.classList.toggle("hidden");
+    });
+    els.timerMenu.addEventListener("click", e => {
+      const btn = e.target.closest(".timer-opt");
+      if (btn) setSleepTimer(btn.dataset.timer);
+    });
+    document.addEventListener("click", e => {
+      if (!els.timerMenu.contains(e.target) && e.target !== els.timerBtn) {
+        els.timerMenu.classList.add("hidden");
+      }
+    });
+
+    // Search & Filters
+    els.searchInput.addEventListener("input", () => {
+      state.query = els.searchInput.value;
+      els.clearSearchBtn.classList.toggle("hidden", !state.query);
+      renderSurahGrid();
+    });
+    els.clearSearchBtn.addEventListener("click", () => {
+      state.query = "";
+      els.searchInput.value = "";
+      els.clearSearchBtn.classList.add("hidden");
+      renderSurahGrid();
+      els.searchInput.focus();
+    });
+    els.juzFilter.addEventListener("change", () => {
+      state.juz = els.juzFilter.value;
+      renderSurahGrid();
+    });
+    document.querySelectorAll(".filter-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.filter = btn.dataset.filter;
+        updateFilterTabsUI();
+        renderSurahGrid();
+      });
+    });
+    els.resetFiltersBtn.addEventListener("click", () => {
+      state.filter = "all";
+      state.juz = "all";
+      state.query = "";
+      els.searchInput.value = "";
+      els.clearSearchBtn.classList.add("hidden");
+      els.juzFilter.value = "all";
+      updateFilterTabsUI();
+      renderSurahGrid();
+    });
+
+    // Quick picks delegation
+    els.quickPicks.addEventListener("click", e => {
+      const btn = e.target.closest("[data-quick]");
+      if (btn) selectSurah(Number(btn.dataset.quick));
+    });
+
+    // Surah Grid delegation
+    els.surahGrid.addEventListener("click", e => {
+      if (e.target.closest("[data-dl]")) return;
+      const favBtn = e.target.closest("[data-fav]");
+      if (favBtn) {
+        toggleFavorite(Number(favBtn.dataset.fav), e);
+        return;
+      }
+      const card = e.target.closest(".surah-card");
+      if (card) selectSurah(Number(card.dataset.id));
+    });
+    els.surahGrid.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        const card = e.target.closest(".surah-card");
+        if (card && e.target === card) {
+          e.preventDefault();
+          selectSurah(Number(card.dataset.id));
+        }
+      }
+    });
+
+    // Reciter Modal
+    els.openReciterBtn.addEventListener("click", openReciterModal);
+    els.closeReciterBtn.addEventListener("click", closeReciterModal);
+    els.reciterModalBackdrop.addEventListener("click", closeReciterModal);
+    els.reciterSearchInput.addEventListener("input", () => {
+      state.reciterQuery = els.reciterSearchInput.value;
+      renderReciterList();
+    });
+    document.querySelectorAll(".riwaya-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        state.riwayaFilter = chip.dataset.riwaya;
+        document.querySelectorAll(".riwaya-chip").forEach(c => {
+          const active = c.dataset.riwaya === state.riwayaFilter;
+          c.className = `riwaya-chip px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+            active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "bg-[var(--secondary)] text-[var(--secondary-foreground)]"
+          }`;
+        });
+        renderReciterList();
+      });
+    });
+    els.reciterList.addEventListener("click", e => {
+      const btn = e.target.closest("[data-reciter]");
+      if (!btn) return;
+      const newId = btn.dataset.reciter;
+      if (newId !== state.currentReciterId) {
+        const wasPlaying = !audio.paused && state.isPlaying;
+        state.currentReciterId = newId;
+        const r = getReciter(newId);
+        loadSource(state.currentSurahId, { autoplay: wasPlaying, seekTo: 0 });
+        showToast(`تم اختيار القارئ: ${r.name} (${r.riwaya})`);
+      }
+      closeReciterModal();
+    });
+
+    // Resume Banner
+    if (state.resumePos > 5) {
+      const s = getSurah(state.currentSurahId);
+      const r = getReciter(state.currentReciterId);
+      els.resumeText.textContent = `آخر استماع: سورة ${s.name} بصوت ${r.name} عند الدقيقة ${formatTime(state.resumePos)}`;
+      els.resumeBanner.classList.remove("hidden");
+    }
+    els.resumePlayBtn.addEventListener("click", () => {
+      els.resumeBanner.classList.add("hidden");
+      loadSource(state.currentSurahId, { autoplay: true, seekTo: state.resumePos });
+    });
+    els.resumeDismissBtn.addEventListener("click", () => {
+      els.resumeBanner.classList.add("hidden");
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        closeReciterModal();
+        els.timerMenu.classList.add("hidden");
+        return;
+      }
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.code === "ArrowRight") {
+        seekBy(10);
+      } else if (e.code === "ArrowLeft") {
+        seekBy(-10);
+      } else if (e.key.toLowerCase() === "m") {
+        audio.muted = !audio.muted;
+        updateVolumeIcon();
+      } else if (e.key.toLowerCase() === "n") {
+        nextSurah();
+      } else if (e.key.toLowerCase() === "p") {
+        prevSurah();
+      }
+    });
+
+    // Initialize UI
+    els.countAll.textContent = SURAHS.length;
+    els.countMakkia.textContent = SURAHS.filter(s => s.makkia).length;
+    els.countMadania.textContent = SURAHS.filter(s => !s.makkia).length;
+    els.speedBtn.textContent = `${SPEEDS[state.speedIdx]}x`;
+    updateRepeatUI();
+    updateVolumeIcon();
+    loadSource(state.currentSurahId, { autoplay: false });
+  </script>
+</body>
+</html>
